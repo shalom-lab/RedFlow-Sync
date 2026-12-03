@@ -39,7 +39,7 @@
 - **停顿节奏**：设置里可调各步等待毫秒数，或一键切换「默认 / 快速 / 稳健」预设
 
 ### 💾 本地缓存
-- **轻量同步**：默认只拉 `data/wechat_newspic_drafts.json`，配图按需下载
+- **轻量同步**：默认只拉 `data/data_all_prompts.json`，配图按需下载
 - **定时拉取**：每 6 小时 `alarms` 同步；保存设置或手动同步也会触发
 
 ## 🚀 快速开始
@@ -73,7 +73,7 @@ npm run build       # 先清空 dist，再 tsc + vite
 1. 准备 [GitHub Personal Access Token](https://github.com/settings/tokens)（私有仓需要读权限）
 2. 打开侧栏 → **设置**
 3. 默认仓库 `shalom-lab/InfoFlow` @ `master`
-   - 草稿索引：`data/wechat_newspic_drafts.json`
+   - 草稿索引：`data/data_all_prompts.json`
    - 配图目录：`infoflow-data/Images/Prompt`
 4. 保存并授权 GitHub 访问，同步草稿列表（配图在导入时再下）
 
@@ -110,7 +110,7 @@ npm run build       # 先清空 dist，再 tsc + vite
 
 | 路径 | 用途 |
 |------|------|
-| `data/wechat_newspic_drafts.json` | 草稿索引 |
+| `data/data_all_prompts.json` | 草稿索引（`prompt_id` / 口令等） |
 | `infoflow-data/Prompt/{id}.json` | 配图元数据（`image` / `images`） |
 | `infoflow-data/Images/Prompt/` | 图片文件 |
 
@@ -118,7 +118,7 @@ npm run build       # 先清空 dist，再 tsc + vite
 
 | 字段 | 用途 |
 |------|------|
-| `id` | 草稿 ID，对应 Prompt / 配图 |
+| `prompt_id`（或旧 `id`） | 草稿 ID，对应 Prompt / 配图 |
 | `wechat_title` | 小红书标题 |
 | `keywords` | 正文摘要与额外话题 |
 | `reply_keyword` | 填入模板占位符 `{replyKeyword}` |

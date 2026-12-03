@@ -160,14 +160,17 @@ export async function runDraftToXiaohongshuDraft(
   };
 }
 
-/** 未入库小红书草稿的条目，按 id（时间戳前缀）从旧到新；可按单日门槛过滤 */
+/** 可导入：已有 reply 口令（enriched）、未传、通过时间筛选；按 id 从旧到新 */
 export function pickOldestPending(
   items: Array<DraftUploadInput & { uploaded?: boolean }>,
   importAfter?: string | null,
 ): DraftUploadInput[] {
   return items
     .filter(
-      (it) => !it.uploaded && isAfterImportAfter(it.fileId, importAfter),
+      (it) =>
+        Boolean((it.replyKeyword || "").trim()) &&
+        !it.uploaded &&
+        isAfterImportAfter(it.fileId, importAfter),
     )
     .slice()
     .sort((a, b) =>

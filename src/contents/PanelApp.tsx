@@ -87,13 +87,21 @@ function patchActiveSource(
   return normalizeConfig({ ...form, sources });
 }
 
+function isPanelEligible(item: PanelItem, importAfter: string): boolean {
+  return (
+    Boolean((item.replyKeyword || "").trim()) &&
+    !item.uploaded &&
+    isAfterImportAfter(item.fileId, importAfter)
+  );
+}
+
 function sortPanelItems(
   list: PanelItem[],
   importAfter: string,
 ): PanelItem[] {
   return list.slice().sort((a, b) => {
-    const aElig = !a.uploaded && isAfterImportAfter(a.fileId, importAfter);
-    const bElig = !b.uploaded && isAfterImportAfter(b.fileId, importAfter);
+    const aElig = isPanelEligible(a, importAfter);
+    const bElig = isPanelEligible(b, importAfter);
     if (aElig !== bElig) return aElig ? -1 : 1;
     if (a.uploaded !== b.uploaded) return Number(a.uploaded) - Number(b.uploaded);
     return a.fileId.localeCompare(b.fileId, undefined, { numeric: true });
@@ -514,6 +522,14 @@ export function PanelApp() {
 
   const onImport = async (item: PanelItem) => {
     if (busyId != null || autoRunning) return;
+    if (!isPanelEligible(item, importAfterRef.current)) {
+      showToast(
+        (item.replyKeyword || "").trim()
+          ? "不在可导范围（检查时间筛选）"
+          : "缺少回复口令，待 enriched",
+      );
+      return;
+    }
     setBusyId(item.fileId);
     showToast(
       config.submitMode === "schedule"
@@ -1001,10 +1017,14 @@ export function PanelApp() {
   }, [config.dailyAutoPublish, config.dailyAutoCount]);
 
   const showSyncChrome = syncing || Boolean(status?.syncing);
+  const totalCount = items.length;
+  const pendingEnrichCount = items.filter(
+    (i) => !(i.replyKeyword || "").trim(),
+  ).length;
+  const enrichedCount = totalCount - pendingEnrichCount;
   const uploadedCount = items.filter((i) => i.uploaded).length;
-  const pendingCount = items.filter((i) => !i.uploaded).length;
-  const eligibleCount = items.filter(
-    (i) => !i.uploaded && isAfterImportAfter(i.fileId, importAfter),
+  const eligibleCount = items.filter((i) =>
+    isPanelEligible(i, importAfter),
   ).length;
   const dayValue = importAfterToDateInput(importAfter);
 
@@ -1087,8 +1107,8 @@ export function PanelApp() {
               </label>
             </div>
             <p className="redflow-toolbar-stats">
-              {items.length
-                ? `可导 ${eligibleCount} · 未传 ${pendingCount} · 已传 ${uploadedCount}（共 ${items.length}）`
+              {totalCount
+                ? `共 ${totalCount} · 待 enriched ${pendingEnrichCount} · enriched ${enrichedCount} · 已传 ${uploadedCount} · 可导 ${eligibleCount}`
                 : "同步后显示"}
               {autoProgress
                 ? ` · 自动 ${autoProgress.current}/${autoProgress.total}`
@@ -1199,17 +1219,23 @@ export function PanelApp() {
               !items.length &&
               !showSyncChrome && (
                 <div className="redflow-empty">
-                  本地暂无草稿，点底部「同步」拉取 wechat_newspic_drafts.json
+                  本地暂无草稿，点底部「同步」拉取当前源的草稿索引（
+                  {DEFAULT_DRAFTS_FILE}）
                 </div>
               )}
             {items.map((item) => {
+              const hasReply = Boolean((item.replyKeyword || "").trim());
               const beforeCutoff =
-                !item.uploaded && !isAfterImportAfter(item.fileId, importAfter);
+                hasReply &&
+                !item.uploaded &&
+                !isAfterImportAfter(item.fileId, importAfter);
+              const needEnrich = !item.uploaded && !hasReply;
+              const canImport = isPanelEligible(item, importAfter);
               const imgCount = Math.max(0, Number(item.imageCount) || 0);
               return (
               <article
                 key={`${item.category}::${item.fileId}`}
-                className={`redflow-row ${item.uploaded ? "is-synced" : ""} ${beforeCutoff ? "is-before-cutoff" : ""}`}
+                className={`redflow-row ${item.uploaded ? "is-synced" : ""} ${beforeCutoff || needEnrich ? "is-before-cutoff" : ""}`}
               >
                 <div className="redflow-row-body">
                   <h3 className="redflow-row-title" title={item.title}>
@@ -1242,15 +1268,17 @@ export function PanelApp() {
                       type="button"
                       className="redflow-btn redflow-btn-sm"
                       disabled={
-                        beforeCutoff ||
+                        !canImport ||
                         busyId != null ||
                         showSyncChrome ||
                         autoRunning
                       }
                       title={
-                        beforeCutoff
-                          ? "早于时间筛选日期，调整后可导入"
-                          : undefined
+                        needEnrich
+                          ? "缺少回复口令，待 enriched"
+                          : beforeCutoff
+                            ? "早于时间筛选日期，调整后可导入"
+                            : undefined
                       }
                       onClick={() => void onImport(item)}
                     >
@@ -1339,8 +1367,15 @@ export function PanelApp() {
                         {item.title}
                       </h3>
                       <p className="redflow-history-time">
-                        {formatUploadTime(item.uploadedAt) ||
-                          formatDraftTime(item.fileId)}
+                        <span title={item.uploadedAt ?? ""}>
+                          {formatUploadTime(item.uploadedAt) || "—"}
+                        </span>
+                        <span
+                          className="redflow-history-prompt-time"
+                          title={`原 Prompt：${item.fileId}`}
+                        >
+                          {formatDraftTime(item.fileId)}
+                        </span>
                       </p>
                     </div>
                   </article>

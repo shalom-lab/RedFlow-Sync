@@ -106,7 +106,13 @@ export function extractDraftItems(data: unknown): WechatDraftItem[] {
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;
     const r = row as Record<string, unknown>;
-    const id = typeof r.id === "string" ? r.id.trim() : "";
+    // wechat_newspic_drafts.json 用 id；data_all_prompts.json 用 prompt_id
+    const id =
+      typeof r.id === "string" && r.id.trim()
+        ? r.id.trim()
+        : typeof r.prompt_id === "string" && r.prompt_id.trim()
+          ? r.prompt_id.trim()
+          : "";
     if (!id) continue;
     const title =
       typeof r.wechat_title === "string"

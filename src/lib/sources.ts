@@ -2,10 +2,17 @@ import {
   DEFAULT_DRAFTS_FILE,
   DEFAULT_IMAGES_PATH,
   DRAFTS_CATEGORY,
+  LEGACY_DRAFTS_FILE,
   formatRepoSlug,
   type DataSource,
   type ExtensionConfig,
 } from "@/types";
+
+function resolveBasePath(raw?: string): string {
+  const path = (raw || "").trim().replace(/^\/+/, "");
+  if (!path || path === LEGACY_DRAFTS_FILE) return DEFAULT_DRAFTS_FILE;
+  return path;
+}
 
 export function newSourceId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -27,7 +34,7 @@ export function createDataSource(
     githubToken: partial?.githubToken ?? "",
     owner,
     repo,
-    basePath: (partial?.basePath || DEFAULT_DRAFTS_FILE).trim() || DEFAULT_DRAFTS_FILE,
+    basePath: resolveBasePath(partial?.basePath),
     imagesPath:
       (partial?.imagesPath || DEFAULT_IMAGES_PATH).trim() || DEFAULT_IMAGES_PATH,
   };

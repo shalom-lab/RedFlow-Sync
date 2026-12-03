@@ -5,9 +5,11 @@
  * - 2 竖/混向：左右平铺，每格≈3:4（整图自然横版，避免瘦条裁切）
  * - 2 横：上下平铺，画布 3:4
  * - 3：上 1 下 2（品字），画布 3:4
- * - ≥4：取前 4 张 2×2，画布 3:4
+ * - ≥4：取前 4 张 2×2，画布 3:4；单格 contain 等比完整显示（竖图不裁切）
+ *   四宫格：上下/左右内缝等宽且更窄，多出来的留白放到外侧边距
  *
  * 一律平铺、不旋转、不叠放遮挡。
+ * 2/3 张仍 cover 填格（可能裁切）；仅 4 张保证等比全显。
  */
 
 const PORTRAIT_W = 1080;
@@ -16,6 +18,8 @@ const PORTRAIT_H = 1440;
 const CELL_W = 810;
 const CELL_H = 1080;
 const GAP_RATIO = 0.022;
+/** 四宫格内缝（相对画布宽）；比普通缝更窄 */
+const GRID4_GAP_RATIO = 0.01;
 const COVER_MIME = "image/jpeg";
 const COVER_QUALITY = 0.92;
 const MAX_UPLOAD_IMAGES = 9;
@@ -88,24 +92,76 @@ export function planStitchLayout(
     };
   }
 
-  // n === 4 → 2×2
-  const g = gapPx(PORTRAIT_W);
-  const cellW = Math.floor((PORTRAIT_W - g) / 2);
-  const cellH = Math.floor((PORTRAIT_H - g) / 2);
-  const rightW = PORTRAIT_W - cellW - g;
-  const bottomH = PORTRAIT_H - cellH - g;
+  // n === 4 的几何兜底（无单图尺寸时）；真实拼图走 planGrid4FromSizes
+  const g = Math.max(6, Math.round(PORTRAIT_W * GRID4_GAP_RATIO));
+  const maxCellW = Math.floor((PORTRAIT_W - g) / 2);
+  const maxCellH = Math.floor((PORTRAIT_H - g) / 2);
+  return planGrid4FromSizes([
+    { w: maxCellW, h: maxCellH },
+    { w: maxCellW, h: maxCellH },
+    { w: maxCellW, h: maxCellH },
+    { w: maxCellW, h: maxCellH },
+  ]);
+}
+
+function containSize(
+  bw: number,
+  bh: number,
+  maxW: number,
+  maxH: number,
+): { w: number; h: number } {
+  const br = bw / bh;
+  const tr = maxW / maxH;
+  if (br > tr) {
+    return { w: maxW, h: Math.max(1, Math.round(maxW / br)) };
+  }
+  return { h: maxH, w: Math.max(1, Math.round(maxH * br)) };
+}
+
+/**
+ * 四宫格：按各图 contain 后的实际尺寸收紧等大格子；
+ * 上下/左右内缝相同且更窄，画布多出来的空白均分到外侧。
+ */
+export function planGrid4FromSizes(
+  sizes: Array<{ w: number; h: number }>,
+): StitchLayout {
+  const g = Math.max(6, Math.round(PORTRAIT_W * GRID4_GAP_RATIO));
+  const maxCellW = Math.floor((PORTRAIT_W - g) / 2);
+  const maxCellH = Math.floor((PORTRAIT_H - g) / 2);
+
+  const fitted = [0, 1, 2, 3].map((i) => {
+    const s = sizes[i];
+    if (!s || s.w < 1 || s.h < 1) return { w: maxCellW, h: maxCellH };
+    return containSize(s.w, s.h, maxCellW, maxCellH);
+  });
+
+  const cellW = Math.min(
+    maxCellW,
+    Math.max(fitted[0]!.w, fitted[1]!.w, fitted[2]!.w, fitted[3]!.w),
+  );
+  const cellH = Math.min(
+    maxCellH,
+    Math.max(fitted[0]!.h, fitted[1]!.h, fitted[2]!.h, fitted[3]!.h),
+  );
+
+  const contentW = cellW * 2 + g;
+  const contentH = cellH * 2 + g;
+  const ox = Math.floor((PORTRAIT_W - contentW) / 2);
+  const oy = Math.floor((PORTRAIT_H - contentH) / 2);
+
   return {
     width: PORTRAIT_W,
     height: PORTRAIT_H,
     cells: [
-      { x: 0, y: 0, w: cellW, h: cellH },
-      { x: cellW + g, y: 0, w: rightW, h: cellH },
-      { x: 0, y: cellH + g, w: cellW, h: bottomH },
-      { x: cellW + g, y: cellH + g, w: rightW, h: bottomH },
+      { x: ox, y: oy, w: cellW, h: cellH },
+      { x: ox + cellW + g, y: oy, w: cellW, h: cellH },
+      { x: ox, y: oy + cellH + g, w: cellW, h: cellH },
+      { x: ox + cellW + g, y: oy + cellH + g, w: cellW, h: cellH },
     ],
   };
 }
 
+/** cover：裁切填满格子（2/3 张） */
 function drawImageCover(
   ctx: OffscreenCanvasRenderingContext2D,
   bmp: ImageBitmap,
@@ -131,6 +187,28 @@ function drawImageCover(
   ctx.drawImage(bmp, sx, sy, sw, sh, cell.x, cell.y, cell.w, cell.h);
 }
 
+/** contain：等比缩放入格、居中，留白用画布底色（4 张，竖图不裁切） */
+function drawImageContain(
+  ctx: OffscreenCanvasRenderingContext2D,
+  bmp: ImageBitmap,
+  cell: StitchCell,
+): void {
+  const br = bmp.width / bmp.height;
+  const tr = cell.w / cell.h;
+  let dw: number;
+  let dh: number;
+  if (br > tr) {
+    dw = cell.w;
+    dh = cell.w / br;
+  } else {
+    dh = cell.h;
+    dw = cell.h * br;
+  }
+  const dx = cell.x + (cell.w - dw) / 2;
+  const dy = cell.y + (cell.h - dh) / 2;
+  ctx.drawImage(bmp, 0, 0, bmp.width, bmp.height, dx, dy, dw, dh);
+}
+
 /** 将多图拼成一张封面；不足 2 张返回 null */
 export async function stitchCoverBlob(sources: Blob[]): Promise<Blob | null> {
   if (sources.length < 2) return null;
@@ -143,7 +221,12 @@ export async function stitchCoverBlob(sources: Blob[]): Promise<Blob | null> {
     }
 
     const flags = bitmaps.map((b) => isLandscape(b.width, b.height));
-    const layout = planStitchLayout(useCount, flags);
+    const layout =
+      useCount === 4
+        ? planGrid4FromSizes(
+            bitmaps.map((b) => ({ w: b.width, h: b.height })),
+          )
+        : planStitchLayout(useCount, flags);
     if (!layout) return null;
 
     const canvas = new OffscreenCanvas(layout.width, layout.height);
@@ -153,8 +236,9 @@ export async function stitchCoverBlob(sources: Blob[]): Promise<Blob | null> {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, layout.width, layout.height);
 
+    const draw = useCount === 4 ? drawImageContain : drawImageCover;
     for (let i = 0; i < layout.cells.length; i++) {
-      drawImageCover(ctx, bitmaps[i]!, layout.cells[i]!);
+      draw(ctx, bitmaps[i]!, layout.cells[i]!);
     }
 
     return await canvas.convertToBlob({

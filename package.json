@@ -1,7 +1,7 @@
 {
   "name": "redflow-sync",
   "displayName": "RedFlow-Sync",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "将 InfoFlow Picker 的 GitHub 数据半自动同步到小红书创作者发布页",
   "private": true,
   "type": "module",

@@ -32,7 +32,7 @@ export interface DataSource {
   repo: string;
   /**
    * 草稿索引文件路径（相对仓库根）
-   * 默认：data/wechat_newspic_drafts.json
+   * 默认：data/data_all_prompts.json
    */
   basePath: string;
   /**
@@ -98,7 +98,9 @@ export const DRAFTS_CATEGORY = "wechat_drafts";
 /** 从旧配置迁移出的默认数据源 id */
 export const LEGACY_SOURCE_ID = "default";
 
-export const DEFAULT_DRAFTS_FILE = "data/wechat_newspic_drafts.json";
+export const DEFAULT_DRAFTS_FILE = "data/data_all_prompts.json";
+/** 旧版草稿索引；加载配置时若仍指向它会迁到 DEFAULT_DRAFTS_FILE */
+export const LEGACY_DRAFTS_FILE = "data/wechat_newspic_drafts.json";
 /** Prompt 元数据：infoflow-data/Prompt/{id}.json */
 export const DEFAULT_PROMPTS_PATH = "infoflow-data/Prompt";
 /** 配图：infoflow-data/Images/Prompt/{图片id}.png */
@@ -177,7 +179,10 @@ export interface UploadHistory {
   };
 }
 
-/** InfoFlow `wechat_newspic_drafts.json` 条目（只保留同步所需字段） */
+/**
+ * 草稿索引条目（只保留同步所需字段）。
+ * 主文件 `data_all_prompts.json` 用 `prompt_id`；旧 `wechat_newspic_drafts.json` 的 `id` 仍兼容。
+ */
 export interface WechatDraftItem {
   id: string;
   wechat_title: string;

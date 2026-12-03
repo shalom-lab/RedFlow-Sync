@@ -8,7 +8,7 @@ import { defineManifest } from "@crxjs/vite-plugin";
 export default defineManifest({
   manifest_version: 3,
   name: "RedFlow-Sync",
-  version: "1.2.1",
+  version: "1.2.2",
   description:
     "将 InfoFlow 草稿索引同步到本地，半自动填入小红书创作者发布页",
   icons: {
